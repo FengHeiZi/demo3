@@ -57,7 +57,6 @@
         <el-table-column type="selection" width="55"></el-table-column>
         <el-table-column prop="code" label="车场编号" width="140"></el-table-column>
         <el-table-column prop="name" label="停车场名称" min-width="150"></el-table-column>
-        <el-table-column prop="address" label="地址" min-width="200"></el-table-column>
         <el-table-column prop="totalSpaces" label="总车位" width="100"></el-table-column>
         <el-table-column prop="availableSpaces" label="可用车位" width="100"></el-table-column>
         <el-table-column prop="hourlyRate" label="时租价格" width="100">

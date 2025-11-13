@@ -1,4 +1,21 @@
 import axios from 'axios'
+import JSONbig from 'json-bigint'
+
+// 配置 axios 处理大数字
+const JSONbigString = JSONbig({ storeAsString: true })
+const axiosInstance = axios.create({
+  responseType: 'text',
+  transformResponse: [function (data) {
+    if (typeof data === 'string' && data) {
+      try {
+        return JSONbigString.parse(data)
+      } catch (err) {
+        return data
+      }
+    }
+    return data
+  }]
+})
 const state = {
   parkingList: [],
   currentParking: null,
@@ -28,7 +45,7 @@ const actions = {
         lotSn: params.code || '',
         status: params.status === 'active' ? '1' : params.status === 'maintenance' ? '0' : ''
       }
-      const { data } = await axios.get('/api/parking/getParkingListNew', { params: query })
+      const { data } = await axiosInstance.get('/api/parking/getParkingListNew', { params: query })
       const records = data?.data?.records || []
       const mapped = records.map(item => ({
         code: item.lotSn,
@@ -67,7 +84,7 @@ const actions = {
         lng: String(parkingData.lng),
         status: parkingData.status === 'active' ? '1' : '0'
       }
-      const { data } = await axios.post('/api/parking/addParking', payload)
+      const { data } = await axiosInstance.post('/api/parking/addParking', payload)
       if (data && data.code === 200) {
         return { success: true }
       } else {
@@ -80,7 +97,7 @@ const actions = {
   },
   async getParkingDetail(context, lotSn) {
     try {
-      const { data } = await axios.get('/api/parking/getParkingDetail', {
+      const { data } = await axiosInstance.get('/api/parking/getParkingDetail', {
         params: { lotSn }
       })
       if (data && data.code === 200) {
@@ -126,7 +143,7 @@ const actions = {
         lng: String(parkingData.lng),
         status: parkingData.status === 'active' ? '1' : '0'
       }
-      const { data } = await axios.post('/api/parking/updateParking', payload)
+      const { data } = await axiosInstance.post('/api/parking/updateParking', payload)
       if (data && data.code === 200) {
         return { success: true }
       } else {
@@ -139,7 +156,7 @@ const actions = {
   },
   async deleteParking(context, lotSn) {
     try {
-      const { data } = await axios.post('/api/parking/deleteParking', null, {
+      const { data } = await axiosInstance.post('/api/parking/deleteParking', null, {
         params: { lotSn }
       })
       if (data && data.code === 200) {

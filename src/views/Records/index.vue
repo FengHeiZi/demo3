@@ -27,14 +27,12 @@
             />
           </el-form-item>
           <el-form-item label="停车场">
-            <el-select v-model="searchForm.parkingName" placeholder="请选择停车场" clearable style="width: 200px">
-              <el-option
-                v-for="parking in parkingOptions"
-                :key="parking.name"
-                :label="parking.name"
-                :value="parking.name"
-              />
-            </el-select>
+            <el-input
+              v-model="searchForm.parkingName"
+              placeholder="请输入停车场名称"
+              clearable
+              style="width: 200px"
+            />
           </el-form-item>
           <el-form-item label="状态">
             <el-select v-model="searchForm.status" placeholder="请选择状态" clearable style="width: 120px">
@@ -69,13 +67,13 @@
 
       <!-- 表格区域 -->
       <el-table
-        :data="filteredRecordsList"
+        :data="recordsList"
         v-loading="loading"
         style="width: 100%"
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="55"></el-table-column>
-        <el-table-column prop="id" label="ID" width="80"></el-table-column>
+  <el-table-column prop="recordNo" label="ID" width="120"></el-table-column>
         <el-table-column prop="plateNumber" label="车牌号" width="120"></el-table-column>
         <el-table-column prop="parkingName" label="停车场" min-width="150"></el-table-column>
         <el-table-column prop="entryTime" label="进场时间" width="160"></el-table-column>
@@ -134,7 +132,7 @@
     >
       <div v-if="currentRecord" class="record-detail">
         <el-descriptions :column="2" border>
-          <el-descriptions-item label="记录ID">{{ currentRecord.id }}</el-descriptions-item>
+          <el-descriptions-item label="记录ID">{{ currentRecord.recordNo }}</el-descriptions-item>
           <el-descriptions-item label="车牌号">{{ currentRecord.plateNumber }}</el-descriptions-item>
           <el-descriptions-item label="停车场">{{ currentRecord.parkingName }}</el-descriptions-item>
           <el-descriptions-item label="状态">
@@ -205,6 +203,7 @@
 
 <script>
 import { mapState, mapActions } from 'vuex'
+import * as XLSX from 'xlsx'
 
 export default {
   name: 'RecordsManagement',
@@ -228,60 +227,38 @@ export default {
         exitTime: '',
         remark: ''
       },
-      parkingOptions: [
-        { name: '万达广场停车场' },
-        { name: '国贸中心停车场' },
-        { name: '朝阳公园停车场' },
-        { name: '三里屯太古里停车场' }
-      ]
+      // parkingOptions: [
+      //   { name: '万达广场停车场' },
+      //   { name: '国贸中心停车场' },
+      //   { name: '朝阳公园停车场' },
+      //   { name: '三里屯太古里停车场' }
+      // ]
     }
   },
   computed: {
-    ...mapState('records', ['recordsList', 'loading']),
-    filteredRecordsAll() {
-      let filtered = this.recordsList
-      
-      if (this.searchForm.plateNumber) {
-        filtered = filtered.filter(item => 
-          item.plateNumber.toLowerCase().includes(this.searchForm.plateNumber.toLowerCase())
-        )
-      }
-      
-      if (this.searchForm.parkingName) {
-        filtered = filtered.filter(item => item.parkingName === this.searchForm.parkingName)
-      }
-      
-      if (this.searchForm.status) {
-        filtered = filtered.filter(item => item.status === this.searchForm.status)
-      }
-      
-      if (this.searchForm.dateRange && this.searchForm.dateRange.length === 2) {
-        const [startTime, endTime] = this.searchForm.dateRange
-        filtered = filtered.filter(item => {
-          const entryTime = new Date(item.entryTime)
-          return entryTime >= new Date(startTime) && entryTime <= new Date(endTime)
-        })
-      }
-      
-      return filtered
-    },
-    filteredRecordsList() {
-      const start = (this.currentPage - 1) * this.pageSize
-      const end = start + this.pageSize
-      return this.filteredRecordsAll.slice(start, end)
-    }
+    ...mapState('records', ['recordsList', 'loading'])
   },
   mounted() {
-    this.fetchRecordsList()
+    this.loadRecords()
   },
   methods: {
-    ...mapActions('records', ['fetchRecordsList']),
-    updateTotal() {
-      this.total = this.filteredRecordsAll.length
+  ...mapActions('records', ['fetchRecordsList', 'fetchRecordDetail', 'forceExit']),
+    async loadRecords() {
+      const params = {
+        page: this.currentPage,
+        size: this.pageSize,
+        plateNumber: this.searchForm.plateNumber,
+        parkingName: this.searchForm.parkingName,
+        status: this.searchForm.status,
+        startTime: this.searchForm.dateRange && this.searchForm.dateRange[0] ? this.searchForm.dateRange[0] : '',
+        endTime: this.searchForm.dateRange && this.searchForm.dateRange[1] ? this.searchForm.dateRange[1] : ''
+      }
+      const res = await this.fetchRecordsList(params)
+      this.total = res && res.total ? res.total : 0
     },
     handleSearch() {
       this.currentPage = 1
-      this.updateTotal()
+      this.loadRecords()
     },
     handleReset() {
       this.searchForm = {
@@ -291,19 +268,25 @@ export default {
         dateRange: []
       }
       this.currentPage = 1
-      this.updateTotal()
+      this.loadRecords()
     },
     handleRefresh() {
-      this.fetchRecordsList()
+      this.loadRecords()
       this.$message.success('刷新成功')
-      this.updateTotal()
     },
     handleSelectionChange(selection) {
       this.selectedRows = selection
     },
-    handleViewDetails(row) {
-      this.currentRecord = row
-      this.showDetailDialog = true
+    async handleViewDetails(row) {
+      try {
+        // recordNo is displayed in the table as ID
+        const recordNo = row.recordNo || row.id
+        const detail = await this.fetchRecordDetail(recordNo)
+        this.currentRecord = detail
+        this.showDetailDialog = true
+      } catch (error) {
+        this.$message.error(error.message || '获取详情失败')
+      }
     },
     handleForceExit(row) {
       this.forceExitRecord = row
@@ -313,34 +296,89 @@ export default {
       }
       this.showForceExitDialog = true
     },
-    handleConfirmForceExit() {
+    async handleConfirmForceExit() {
       if (!this.forceExitForm.exitTime) {
         this.$message.error('请选择出场时间')
         return
       }
-      
-      // 这里应该调用强制出场API
-      this.$message.success('强制出场成功')
-      this.showForceExitDialog = false
-      this.fetchRecordsList()
+
+      const payload = {
+        recordNo: this.forceExitRecord.recordNo || this.forceExitRecord.id,
+        plateNumber: this.forceExitRecord.plateNumber,
+        inTime: this.forceExitRecord.entryTime
+      }
+
+      try {
+        const res = await this.forceExit(payload)
+        this.$message.success((res && res.msg) || '强制出场成功')
+        this.showForceExitDialog = false
+        this.loadRecords()
+      } catch (error) {
+        this.$message.error(error.message || '强制出场失败')
+      }
     },
     handleExport() {
       if (this.selectedRows.length === 0) {
         this.$message.warning('请选择要导出的记录')
         return
       }
-      
-      // 这里应该调用导出API
-      this.$message.success(`成功导出 ${this.selectedRows.length} 条记录`)
+
+      try {
+        // 准备导出数据
+        const exportData = this.selectedRows.map((row, index) => ({
+          '序号': index + 1,
+          '记录ID': row.recordNo || row.id || '-',
+          '车牌号': row.plateNumber || '-',
+          '停车场': row.parkingName || '-',
+          '进场时间': row.entryTime || '-',
+          '出场时间': row.exitTime || '-',
+          '停车时长': row.duration || '-',
+          '费用': row.amount > 0 ? `¥${row.amount}` : '-',
+          '状态': row.status === 'completed' ? '已完成' : '停车中'
+        }))
+
+        // 创建工作簿
+        const worksheet = XLSX.utils.json_to_sheet(exportData)
+        const workbook = XLSX.utils.book_new()
+        XLSX.utils.book_append_sheet(workbook, worksheet, '进出场记录')
+
+        // 设置列宽
+        const columnWidths = [
+          { wch: 8 },  // 序号
+          { wch: 15 }, // 记录ID
+          { wch: 12 }, // 车牌号
+          { wch: 20 }, // 停车场
+          { wch: 20 }, // 进场时间
+          { wch: 20 }, // 出场时间
+          { wch: 15 }, // 停车时长
+          { wch: 12 }, // 费用
+          { wch: 10 }  // 状态
+        ]
+        worksheet['!cols'] = columnWidths
+
+        // 生成文件名（包含导出时间）
+        const now = new Date()
+        const dateStr = now.toLocaleDateString('zh-CN').replace(/\//g, '-')
+        const timeStr = now.toTimeString().split(' ')[0].replace(/:/g, '-')
+        const fileName = `进出场记录_${dateStr}_${timeStr}.xlsx`
+
+        // 导出文件
+        XLSX.writeFile(workbook, fileName)
+
+        this.$message.success(`成功导出 ${this.selectedRows.length} 条记录`)
+      } catch (error) {
+        console.error('导出失败:', error)
+        this.$message.error('导出失败，请重试')
+      }
     },
     handleSizeChange(val) {
       this.pageSize = val
       this.currentPage = 1
-      this.updateTotal()
+      this.loadRecords()
     },
     handleCurrentChange(val) {
       this.currentPage = val
-      this.updateTotal()
+      this.loadRecords()
     }
   }
 }

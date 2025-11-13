@@ -36,9 +36,20 @@
           <span slot="title">订单记录</span>
         </el-menu-item>
         
+        <el-menu-item index="/ai-chat">
+          <i class="el-icon-chat-line-round"></i>
+          <span slot="title">车场管家</span>
+        </el-menu-item>
+        
         <el-menu-item index="/system">
           <i class="el-icon-setting"></i>
           <span slot="title">系统管理</span>
+        </el-menu-item>
+
+        <!-- 用户管理菜单项 - 仅超级管理员可见 -->
+        <el-menu-item index="/user-management" v-if="isSuperAdmin">
+          <i class="el-icon-user-solid"></i>
+          <span slot="title">用户管理</span>
         </el-menu-item>
       </el-menu>
     </div>
@@ -52,7 +63,7 @@
           <el-dropdown @command="handleCommand">
             <span class="user-dropdown">
               <i class="el-icon-user"></i>
-              {{ userInfo.username || '管理员' }}
+              {{ displayName }}
               <i class="el-icon-arrow-down el-icon--right"></i>
             </span>
             <el-dropdown-menu slot="dropdown">
@@ -76,7 +87,15 @@ import { mapState } from 'vuex'
 export default {
   name: 'AppLayout',
   computed: {
-    ...mapState('user', ['userInfo'])
+    ...mapState('user', ['userInfo']),
+    displayName() {
+      // 优先显示真实姓名，其次用户名
+      return this.userInfo.realName || this.userInfo.username || '管理员'
+    },
+    // 判断是否为超级管理员 (role为1表示超级管理员)
+    isSuperAdmin() {
+      return this.userInfo.role === 1 || this.userInfo.role === '1'
+    }
   },
   methods: {
     handleCommand(command) {
@@ -91,7 +110,7 @@ export default {
           this.$message.success('退出成功')
         })
       } else if (command === 'profile') {
-        this.$message.info('个人资料功能开发中...')
+        this.$router.push('/profile')
       }
     }
   }

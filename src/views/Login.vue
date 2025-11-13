@@ -9,23 +9,73 @@
       </div>
 
       <form class="card" @submit.prevent="handleSubmit" novalidate>
-        <h2 class="card-title">车场账号登录</h2>
+        <div class="tab-header">
+          <button
+            type="button"
+            class="tab-btn"
+            :class="{ active: !isRegisterMode }"
+            @click="switchMode(false)"
+          >
+            登录
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            :class="{ active: isRegisterMode }"
+            @click="switchMode(true)"
+          >
+            注册
+          </button>
+        </div>
+
+        <h2 class="card-title">{{ isRegisterMode ? '用户注册' : '车场账号登录' }}</h2>
 
         <div class="field" :class="{ error: errors.username }">
-          <label for="username">账号</label>
+          <label for="username">{{ isRegisterMode ? '用户名' : '账号' }}</label>
           <div class="input-wrap">
             <span class="iconbox" aria-hidden="true"><span class="icon" v-html="icons.parking"></span></span>
             <input
               id="username"
               type="text"
               autocomplete="username"
-              placeholder="请输入手机号 / 邮箱 / 用户名"
+              :placeholder="isRegisterMode ? '请输入用户名（3-20个字符）' : '请输入手机号 / 邮箱 / 用户名'"
               v-model.trim="form.username"
               @keydown.enter.exact.prevent="focusPassword"
               @input="clearError('username')"
             />
           </div>
           <p class="helper" v-if="errors.username">{{ errors.username }}</p>
+        </div>
+
+        <!-- 注册模式额外字段 -->
+        <div v-if="isRegisterMode" class="field" :class="{ error: errors.phone }">
+          <label for="phone">手机号</label>
+          <div class="input-wrap">
+            <span class="iconbox" aria-hidden="true"><span class="icon" v-html="icons.phone"></span></span>
+            <input
+              id="phone"
+              type="tel"
+              placeholder="请输入手机号"
+              v-model.trim="form.phone"
+              @input="clearError('phone')"
+            />
+          </div>
+          <p class="helper" v-if="errors.phone">{{ errors.phone }}</p>
+        </div>
+
+        <div v-if="isRegisterMode" class="field" :class="{ error: errors.email }">
+          <label for="email">邮箱</label>
+          <div class="input-wrap">
+            <span class="iconbox" aria-hidden="true"><span class="icon" v-html="icons.mail"></span></span>
+            <input
+              id="email"
+              type="email"
+              placeholder="请输入邮箱地址"
+              v-model.trim="form.email"
+              @input="clearError('email')"
+            />
+          </div>
+          <p class="helper" v-if="errors.email">{{ errors.email }}</p>
         </div>
 
         <div class="field" :class="{ error: errors.password }">
@@ -73,7 +123,7 @@
           <p class="helper" v-if="errors.verificationCode">{{ errors.verificationCode }}</p>
         </div>
 
-        <div class="row between">
+        <div class="row between" v-if="!isRegisterMode">
           <label class="checkbox">
             <input type="checkbox" v-model="form.remember" />
             <span>记住我</span>
@@ -88,8 +138,12 @@
           :class="{ loading }"
         >
           <span class="spinner" v-if="loading"></span>
-          <span>{{ loading ? '正在登录...' : '登录' }}</span>
+          <span>{{ loading ? (isRegisterMode ? '正在注册...' : '正在登录...') : (isRegisterMode ? '注册' : '登录') }}</span>
         </button>
+
+        <p class="register-tip" v-if="isRegisterMode">
+          注册成功后，请等待管理员审核通过才能登录使用
+        </p>
 
         <p class="success" v-if="success">登录成功！这是一个原型演示。</p>
       </form>
@@ -98,17 +152,19 @@
 </template>
 
 <script>
-import axios from 'axios'
-
 export default {
   name: 'UserLogin',
   data() {
     return {
+      isRegisterMode: false,
       form: {
         username: '',
         password: '',
         verificationCode: '',
-        remember: true
+        remember: true,
+        // 注册字段
+        phone: '',
+        email: ''
       },
       showPassword: false,
       loading: false,
@@ -117,29 +173,56 @@ export default {
       errors: {
         username: '',
         password: '',
-        verificationCode: ''
+        verificationCode: '',
+        // 注册字段错误
+        phone: '',
+        email: ''
       },
       icons: {
         parking: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="18" height="18" rx="4" fill="currentColor" opacity=".14"/><path d="M8 6.5h5.2c2.1 0 3.8 1.7 3.8 3.8s-1.7 3.8-3.8 3.8H10V18H8V6.5Zm5.1 5.6c1.1 0 2-0.9 2-2s-0.9-2-2-2H10v4h3.1Z" fill="currentColor"/></svg>',
         lock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17 8h-1V6a4 4 0 10-8 0v2H7a2 2 0 00-2 2v9a2 2 0 002 2h10a2 2 0 002-2v-9a2 2 0 00-2-2Zm-6 8.73V18h2v-1.27a2 2 0 10-2 0ZM9 6a3 3 0 116 0v2H9V6Z" fill="currentColor"/></svg>',
         eye: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 5C5 5 1 12 1 12s4 7 11 7 11-7 11-7-4-7-11-7Zm0 12a5 5 0 110-10 5 5 0 010 10Z" fill="currentColor"/></svg>',
         eyeOff: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 3l18 18-1.5 1.5L18 21.5C15.96 22.47 14.02 23 12 23 5 23 1 16 1 16s1.42-2.45 3.91-4.67L1.5 4.5 3 3Zm7.73 7.73l2.54 2.54A3 3 0 0012 9a2.98 2.98 0 00-1.27.73ZM12 7a5 5 0 014.77 6.73l3.2 3.2C22.58 14.45 24 12 24 12s-4-7-12-7c-.69 0-1.36.06-2 .17l2.08 2.08C12.17 7.09 12.09 7 12 7Z" fill="currentColor"/></svg>',
-        shield: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" fill="currentColor"/></svg>'
+        shield: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" fill="currentColor"/></svg>',
+        user: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" fill="currentColor"/></svg>',
+        phone: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z" fill="currentColor"/></svg>',
+        mail: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" fill="currentColor"/></svg>'
       }
     }
   },
   computed: {
     isDisabled() {
+      if (this.isRegisterMode) {
+        return !this.form.username || !this.form.password ||
+               !this.form.phone || !this.form.email || !this.form.verificationCode || this.hasErrors
+      }
       return !this.form.username || !this.form.password || !this.form.verificationCode || this.hasErrors
     },
     hasErrors() {
+      if (this.isRegisterMode) {
+        return Boolean(this.errors.username || this.errors.password || this.errors.verificationCode ||
+                       this.errors.phone || this.errors.email)
+      }
       return Boolean(this.errors.username || this.errors.password || this.errors.verificationCode)
     },
     canGetCode() {
+      if (this.isRegisterMode) {
+        // 注册模式：需要用户名、手机号和邮箱都填写且格式正确
+        return this.form.username &&
+               /^[A-Za-z0-9_-]{3,20}$/.test(this.form.username) &&
+               this.form.phone &&
+               /^1[3-9]\d{9}$/.test(this.form.phone) &&
+               this.form.email &&
+               /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email)
+      }
       return this.form.username && this.isValidAccount(this.form.username)
     }
   },
   methods: {
+    switchMode(isRegister) {
+      this.isRegisterMode = isRegister
+      this.resetForm()
+    },
     clearError(key) {
       this.errors[key] = ''
     },
@@ -152,13 +235,41 @@ export default {
     },
     validate() {
       let valid = true
+
+      // 验证用户名
       if (!this.form.username) {
-        this.errors.username = '请输入账号'
+        this.errors.username = this.isRegisterMode ? '请输入用户名' : '请输入账号'
         valid = false
+      } else if (this.isRegisterMode) {
+        if (!/^[A-Za-z0-9_-]{3,20}$/.test(this.form.username)) {
+          this.errors.username = '用户名为3-20个字符，仅支持字母、数字、下划线和连字符'
+          valid = false
+        }
       } else if (!this.isValidAccount(this.form.username)) {
         this.errors.username = '请输入有效的手机号/邮箱/用户名'
         valid = false
       }
+
+      // 注册模式的额外验证
+      if (this.isRegisterMode) {
+        if (!this.form.phone) {
+          this.errors.phone = '请输入手机号'
+          valid = false
+        } else if (!/^1[3-9]\d{9}$/.test(this.form.phone)) {
+          this.errors.phone = '请输入正确的手机号'
+          valid = false
+        }
+
+        if (!this.form.email) {
+          this.errors.email = '请输入邮箱'
+          valid = false
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email)) {
+          this.errors.email = '请输入正确的邮箱地址'
+          valid = false
+        }
+      }
+
+      // 验证密码
       if (!this.form.password) {
         this.errors.password = '请输入密码'
         valid = false
@@ -166,6 +277,8 @@ export default {
         this.errors.password = '密码长度至少 6 位'
         valid = false
       }
+
+      // 验证验证码
       if (!this.form.verificationCode) {
         this.errors.verificationCode = '请输入验证码'
         valid = false
@@ -173,6 +286,7 @@ export default {
         this.errors.verificationCode = '验证码应为6位数字'
         valid = false
       }
+
       if (!valid) this.shake()
       return valid
     },
@@ -184,54 +298,96 @@ export default {
     },
     async handleSubmit() {
       if (this.loading) return
-      this.errors.username = ''
-      this.errors.password = ''
-      this.errors.verificationCode = ''
+
+      // 清除所有错误
+      Object.keys(this.errors).forEach(key => {
+        this.errors[key] = ''
+      })
       this.success = false
+
       if (!this.validate()) return
-      
+
       this.loading = true
-      
+
       try {
-        const params = new URLSearchParams()
-        params.append('username', this.form.username)
-        params.append('password', this.form.password)
-        params.append('code', this.form.verificationCode)
+        if (this.isRegisterMode) {
+          // 注册逻辑
+          const registerData = {
+            userName: this.form.username,
+            password: this.form.password,
+            phone: this.form.phone,
+            email: this.form.email,
+            code: this.form.verificationCode
+          }
 
-        const { data } = await axios.post('/api/auth/login', params, {
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-        })
+          const { data } = await this.$axios.post('/api/auth/register', registerData)
 
-        // 检查后端返回的状态码
-        if (data && data.code === 200) {
-          // 登录成功
-          this.loading = false
-          this.success = true
-
-          const token = data?.data?.token || `token-${Date.now()}`
-          const userInfo = data?.data?.user || { username: this.form.username, role: data?.data?.role || 'admin' }
-
-          this.$store.dispatch('user/login', { token, userInfo })
-          this.$router.push('/dashboard')
+          if (data && data.code === 200) {
+            this.loading = false
+            this.$message && this.$message.success('注册成功！请等待管理员审核通过后登录')
+            // 切换回登录模式
+            setTimeout(() => {
+              this.switchMode(false)
+            }, 1500)
+          } else {
+            this.loading = false
+            this.$message && this.$message.error(data?.msg || '注册失败')
+          }
         } else {
-          // 登录失败，后端返回了错误信息
-          this.loading = false
-          this.$message && this.$message.error(data?.msg || '登录失败')
+          // 登录逻辑
+          const params = new URLSearchParams()
+          params.append('username', this.form.username)
+          params.append('password', this.form.password)
+          params.append('code', this.form.verificationCode)
+
+          const { data } = await this.$axios.post('/api/auth/login', params, {
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+          })
+
+          // 检查后端返回的状态码
+          if (data && data.code === 200) {
+            // 登录成功
+            this.loading = false
+            this.success = true
+
+            const token = data?.data?.token || `token-${Date.now()}`
+
+            // 保存完整的用户信息
+            const userInfo = {
+              id: data?.data?.id,
+              username: data?.data?.userName || this.form.username,
+              realName: data?.data?.realName,
+              phone: data?.data?.phone,
+              email: data?.data?.email,
+              role: data?.data?.role,
+              avatar: data?.data?.avatarUrl || '',
+              parkingLotSn: data?.data?.parkingLotSn,
+              status: data?.data?.status,
+              createTime: data?.data?.createTime,
+              updateTime: data?.data?.updateTime
+            }
+
+            this.$store.dispatch('user/login', { token, userInfo })
+            this.$router.push('/dashboard')
+          } else {
+            // 登录失败，后端返回了错误信息
+            this.loading = false
+            this.$message && this.$message.error(data?.msg || '登录失败')
+          }
         }
-        
+
       } catch (error) {
         this.loading = false
-        console.error('登录失败:', error)
-        
+        console.error(this.isRegisterMode ? '注册失败:' : '登录失败:', error)
+
         // 处理后端返回的错误信息
         const responseData = error?.response?.data
         if (responseData && responseData.code === 500) {
-          // 后端返回的错误信息
-          this.$message && this.$message.error(responseData.msg || '登录失败')
+          this.$message && this.$message.error(responseData.msg || (this.isRegisterMode ? '注册失败' : '登录失败'))
         } else if (error?.response?.data?.message) {
           this.$message && this.$message.error(error.response.data.message)
         } else {
-          this.$message && this.$message.error('登录失败，请检查账号/密码/验证码')
+          this.$message && this.$message.error(this.isRegisterMode ? '注册失败，请重试' : '登录失败，请检查账号/密码/验证码')
         }
       }
     },
@@ -247,9 +403,13 @@ export default {
       this.form.password = ''
       this.form.verificationCode = ''
       this.form.remember = true
-      this.errors.username = ''
-      this.errors.password = ''
-      this.errors.verificationCode = ''
+      this.form.phone = ''
+      this.form.email = ''
+
+      Object.keys(this.errors).forEach(key => {
+        this.errors[key] = ''
+      })
+
       this.success = false
       this.showPassword = false
       this.countdown = 0
@@ -264,18 +424,48 @@ export default {
     },
     async getVerificationCode() {
       if (!this.canGetCode || this.countdown > 0) return
-      
+
       try {
-        // 调用后端获取验证码
-        const { data } = await axios.get('/api/auth/getCode', {
-          params: { username: this.form.username }
-        })
-        // 根据后端返回处理：若直接返回code，可提示或自动填充演示
-        if (data && typeof data === 'string') {
-          this.form.verificationCode = data
+        if (this.isRegisterMode) {
+          // 注册模式：验证必填字段
+          if (!this.form.username || !this.form.phone || !this.form.email) {
+            this.$message && this.$message.warning('请先填写用户名、手机号和邮箱')
+            return
+          }
+
+          // 调用注册验证码接口（POST方式）
+          const registerCodeData = {
+            userName: this.form.username,
+            phone: this.form.phone,
+            email: this.form.email
+          }
+
+          const { data } = await this.$axios.post('/api/auth/getRegisterCode', registerCodeData)
+
+          if (data && data.code === 200) {
+            this.$message && this.$message.success(data.msg || '验证码已发送')
+          } else {
+            this.$message && this.$message.error(data?.msg || '获取验证码失败')
+            return
+          }
+        } else {
+          // 登录模式：保持原有的GET接口不变
+          const { data } = await this.$axios.get('/api/auth/getCode', {
+            params: { username: this.form.username }
+          })
+
+          // 处理登录验证码响应
+          if (data && data.code === 200) {
+            this.$message && this.$message.success(data.msg || '验证码已发送')
+          } else if (data && data.code === 500) {
+            // 处理失败情况：等待管理员审核、获取验证码失败等
+            this.$message && this.$message.error(data.msg || '获取验证码失败')
+            return
+          } else {
+            this.$message && this.$message.success('验证码已发送')
+          }
         }
-        alert(`验证码已发送${this.form.username ? '到 ' + this.form.username : ''}`)
-        
+
         // 开始倒计时
         this.countdown = 60
         const timer = setInterval(() => {
@@ -286,7 +476,12 @@ export default {
         }, 1000)
       } catch (error) {
         console.error('获取验证码失败:', error)
-        this.$message && this.$message.error('获取验证码失败，请重试')
+        const responseData = error?.response?.data
+        if (responseData && responseData.msg) {
+          this.$message && this.$message.error(responseData.msg)
+        } else {
+          this.$message && this.$message.error('获取验证码失败，请重试')
+        }
       }
     }
   }
@@ -349,8 +544,15 @@ body {
 
 
 .card { position: relative; backdrop-filter: saturate(140%) blur(10px); background: var(--card-bg); border: 1px solid var(--stroke); border-radius: 18px; box-shadow: var(--shadow); padding: 28px; width: 100%; max-width: 600px; }
-.card-title { margin: 2px 0 6px; font-size: 22px; letter-spacing: .2px; }
+.card-title { margin: 2px 0 16px; font-size: 22px; letter-spacing: .2px; }
 .card-sub { margin: 0 0 16px; font-size: 13px; color: var(--text-sub); border-bottom: 1px dashed rgba(2, 6, 23, 0.08); padding-bottom: 12px; }
+
+.tab-header { display: flex; gap: 8px; margin-bottom: 20px; background: rgba(255, 255, 255, 0.5); padding: 4px; border-radius: 12px; }
+.tab-btn { flex: 1; padding: 10px; border: none; background: transparent; color: var(--text-sub); font-size: 15px; font-weight: 600; border-radius: 10px; cursor: pointer; transition: all .2s; }
+.tab-btn.active { background: white; color: var(--primary); box-shadow: 0 2px 8px rgba(2, 132, 199, 0.15); }
+.tab-btn:hover:not(.active) { color: var(--text-main); }
+
+.register-tip { margin: 10px 4px 0; font-size: 13px; color: #fb923c; text-align: center; background: rgba(251, 146, 60, 0.1); padding: 10px; border-radius: 8px; border: 1px solid rgba(251, 146, 60, 0.2); }
 
 .field { margin-bottom: 12px; }
 .field label { display: block; font-size: 13px; color: var(--text-sub); margin-bottom: 8px; }

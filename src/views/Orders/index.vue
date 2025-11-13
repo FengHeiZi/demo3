@@ -35,15 +35,21 @@
             />
           </el-form-item>
           <el-form-item label="停车场">
-            <el-select v-model="searchForm.parkingName" placeholder="请选择停车场" clearable style="width: 200px">
-              <el-option
-                v-for="parking in parkingOptions"
-                :key="parking.name"
-                :label="parking.name"
-                :value="parking.name"
-              />
-            </el-select>
+                <el-input
+                  v-model="searchForm.parkingName"
+                  placeholder="请输入停车场名称"
+                  clearable
+                  style="width: 200px"
+                />
           </el-form-item>
+              <el-form-item label="停车场编号">
+                <el-input
+                  v-model="searchForm.parkingCode"
+                  placeholder="请输入停车场编号"
+                  clearable
+                  style="width: 160px"
+                />
+              </el-form-item>
           <el-form-item label="支付状态">
             <el-select v-model="searchForm.status" placeholder="请选择状态" clearable style="width: 120px">
               <el-option label="已支付" value="paid"></el-option>
@@ -134,13 +140,12 @@
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="55"></el-table-column>
-        <el-table-column prop="id" label="ID" width="80"></el-table-column>
-        <el-table-column prop="orderNo" label="订单号" width="150"></el-table-column>
+        <el-table-column prop="paymentNo" label="订单号" width="150"></el-table-column>
         <el-table-column prop="plateNumber" label="车牌号" width="120"></el-table-column>
-        <el-table-column prop="parkingName" label="停车场" min-width="150"></el-table-column>
-        <el-table-column prop="amount" label="金额" width="100">
+        <el-table-column prop="parkName" label="停车场" min-width="150"></el-table-column>
+        <el-table-column prop="payMoney" label="金额" width="100">
           <template slot-scope="scope">
-            ¥{{ scope.row.amount }}
+            ¥{{ scope.row.payMoney }}
           </template>
         </el-table-column>
         <el-table-column prop="status" label="支付状态" width="100">
@@ -201,10 +206,10 @@
     >
       <div v-if="currentOrder" class="order-detail">
         <el-descriptions :column="2" border>
-          <el-descriptions-item label="订单号">{{ currentOrder.orderNo }}</el-descriptions-item>
+          <el-descriptions-item label="订单号">{{ currentOrder.paymentNo || currentOrder.orderNo }}</el-descriptions-item>
           <el-descriptions-item label="车牌号">{{ currentOrder.plateNumber }}</el-descriptions-item>
-          <el-descriptions-item label="停车场">{{ currentOrder.parkingName }}</el-descriptions-item>
-          <el-descriptions-item label="订单金额">¥{{ currentOrder.amount }}</el-descriptions-item>
+          <el-descriptions-item label="停车场">{{ currentOrder.parkName || currentOrder.parkingName }}</el-descriptions-item>
+          <el-descriptions-item label="订单金额">¥{{ currentOrder.payMoney || currentOrder.amount }}</el-descriptions-item>
           <el-descriptions-item label="支付状态">
             <el-tag :type="getStatusType(currentOrder.status)">
               {{ getStatusText(currentOrder.status) }}
@@ -212,7 +217,7 @@
           </el-descriptions-item>
           <el-descriptions-item label="创建时间">{{ currentOrder.createTime }}</el-descriptions-item>
           <el-descriptions-item label="支付时间">{{ currentOrder.payTime || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="支付方式">{{ currentOrder.paymentMethod || '微信支付' }}</el-descriptions-item>
+          <el-descriptions-item label="支付方式">{{ getPaymentMethodText(currentOrder.payType) }}</el-descriptions-item>
         </el-descriptions>
       </div>
     </el-dialog>
@@ -261,6 +266,7 @@
 
 <script>
 import { mapState, mapActions } from 'vuex'
+import * as XLSX from 'xlsx'
 
 export default {
   name: 'OrdersManagement',
@@ -269,7 +275,8 @@ export default {
       searchForm: {
         orderNo: '',
         plateNumber: '',
-        parkingName: '',
+            parkingName: '',
+            parkingCode: '',
         status: '',
         dateRange: []
       },
@@ -302,53 +309,45 @@ export default {
   },
   computed: {
     ...mapState('orders', ['ordersList', 'loading']),
-    filteredOrdersAll() {
-      let filtered = this.ordersList
-      
-      if (this.searchForm.orderNo) {
-        filtered = filtered.filter(item => 
-          item.orderNo.toLowerCase().includes(this.searchForm.orderNo.toLowerCase())
-        )
-      }
-      
-      if (this.searchForm.plateNumber) {
-        filtered = filtered.filter(item => 
-          item.plateNumber.toLowerCase().includes(this.searchForm.plateNumber.toLowerCase())
-        )
-      }
-      
-      if (this.searchForm.parkingName) {
-        filtered = filtered.filter(item => item.parkingName === this.searchForm.parkingName)
-      }
-      
-      if (this.searchForm.status) {
-        filtered = filtered.filter(item => item.status === this.searchForm.status)
-      }
-      
-      if (this.searchForm.dateRange && this.searchForm.dateRange.length === 2) {
-        const [startTime, endTime] = this.searchForm.dateRange
-        filtered = filtered.filter(item => {
-          const createTime = new Date(item.createTime)
-          return createTime >= new Date(startTime) && createTime <= new Date(endTime)
-        })
-      }
-      return filtered
-    },
+    // ordersList 来自后端已分页/筛选的数据（actions 返回并 commit）
     filteredOrdersList() {
-      const start = (this.currentPage - 1) * this.pageSize
-      const end = start + this.pageSize
-      return this.filteredOrdersAll.slice(start, end)
+      return this.ordersList || []
     }
   },
   mounted() {
-    this.fetchOrdersList()
+    this.loadServerData()
   },
   methods: {
     ...mapActions('orders', ['fetchOrdersList']),
     updateStatsAndTotal() {
-      const all = this.filteredOrdersAll
+      // 如果需要在前端展示统计，可在后端提供 stats 接口；这里尽量从当前 ordersList 计算简短统计
+      const all = this.ordersList || []
       this.total = all.length
       this.calculateStats(all)
+    },
+    loadServerData() {
+      const payload = {
+        paymentNo: this.searchForm.orderNo,
+        plateNumber: this.searchForm.plateNumber,
+        parkingName: this.searchForm.parkingName,
+        parkingCode: this.searchForm.parkingCode,
+        payStatus: this.searchForm.status,
+        page: this.currentPage,
+        pageSize: this.pageSize
+      }
+      this.fetchOrdersList(payload).then((res) => {
+        if (res && res.data && res.data.code !== 200) {
+          this.$message.error(res.data.msg || '获取订单失败')
+        }
+        // 如果后端返回分页信息，使用它来更新 total
+        if (res && res.data && res.data.data && typeof res.data.data.total !== 'undefined') {
+          this.total = res.data.data.total
+        }
+        this.updateStatsAndTotal()
+      }).catch(err => {
+        console.error('loadServerData error', err)
+        this.$message.error('请求订单列表失败')
+      })
     },
     calculateStats(orders) {
       this.stats.totalOrders = orders.length
@@ -374,25 +373,37 @@ export default {
       }
       return statusMap[status] || '未知'
     },
+    getPaymentMethodText(payType) {
+      // 统一转换为字符串类型
+      const payTypeStr = String(payType)
+      const payTypeMap = {
+        '1': '微信支付',
+        '2': '支付宝',
+        '3': '现金支付'
+      }
+      return payTypeMap[payTypeStr] || '-'
+    },
     handleSearch() {
       this.currentPage = 1
-      this.updateStatsAndTotal()
+      this.loadServerData()
     },
     handleReset() {
       this.searchForm = {
         orderNo: '',
         plateNumber: '',
         parkingName: '',
+        parkingCode: '',
         status: '',
         dateRange: []
       }
       this.currentPage = 1
-      this.updateStatsAndTotal()
+      this.loadServerData()
     },
     handleRefresh() {
-      this.fetchOrdersList()
-      this.$message.success('刷新成功')
-      this.updateStatsAndTotal()
+      this.fetchOrdersList().then(() => {
+        this.$message.success('刷新成功')
+        this.updateStatsAndTotal()
+      })
     },
     handleSelectionChange(selection) {
       this.selectedRows = selection
@@ -437,18 +448,65 @@ export default {
         this.$message.warning('请选择要导出的订单')
         return
       }
-      
-      // 这里应该调用导出API
-      this.$message.success(`成功导出 ${this.selectedRows.length} 个订单`)
+
+      try {
+        // 准备导出数据
+        const exportData = this.selectedRows.map((row, index) => ({
+          '序号': index + 1,
+          'ID': row.paymentId || row.id || '-',
+          '订单号': row.paymentNo || row.orderNo || '-',
+          '车牌号': row.plateNumber || '-',
+          '停车场': row.parkName || row.parkingName || '-',
+          '金额': row.payMoney || row.amount > 0 ? `¥${row.payMoney || row.amount}` : '-',
+          '支付状态': this.getStatusText(row.status),
+          '创建时间': row.createTime || '-',
+          '支付时间': row.payTime || '-',
+          '支付方式': this.getPaymentMethodText(row.payType)
+        }))
+
+        // 创建工作簿
+        const worksheet = XLSX.utils.json_to_sheet(exportData)
+        const workbook = XLSX.utils.book_new()
+        XLSX.utils.book_append_sheet(workbook, worksheet, '订单记录')
+
+        // 设置列宽
+        const columnWidths = [
+          { wch: 8 },  // 序号
+          { wch: 8 },  // ID
+          { wch: 18 }, // 订单号
+          { wch: 12 }, // 车牌号
+          { wch: 20 }, // 停车场
+          { wch: 12 }, // 金额
+          { wch: 10 }, // 支付状态
+          { wch: 20 }, // 创建时间
+          { wch: 20 }, // 支付时间
+          { wch: 12 }  // 支付方式
+        ]
+        worksheet['!cols'] = columnWidths
+
+        // 生成文件名（包含导出时间）
+        const now = new Date()
+        const dateStr = now.toLocaleDateString('zh-CN').replace(/\//g, '-')
+        const timeStr = now.toTimeString().split(' ')[0].replace(/:/g, '-')
+        const fileName = `订单记录_${dateStr}_${timeStr}.xlsx`
+
+        // 导出文件
+        XLSX.writeFile(workbook, fileName)
+
+        this.$message.success(`成功导出 ${this.selectedRows.length} 个订单`)
+      } catch (error) {
+        console.error('导出失败:', error)
+        this.$message.error('导出失败，请重试')
+      }
     },
     handleSizeChange(val) {
       this.pageSize = val
       this.currentPage = 1
-      this.updateStatsAndTotal()
+      this.loadServerData()
     },
     handleCurrentChange(val) {
       this.currentPage = val
-      this.updateStatsAndTotal()
+      this.loadServerData()
     }
   }
 }

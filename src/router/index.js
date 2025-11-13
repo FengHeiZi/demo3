@@ -46,6 +46,24 @@ const routes = [
         name: 'System',
         component: () => import('@/views/System/index.vue'),
         meta: { title: '系统管理', icon: 'el-icon-setting' }
+      },
+      {
+        path: 'ai-chat',
+        name: 'AIChat',
+        component: () => import('@/views/AIChat.vue'),
+        meta: { title: '车场管家', icon: 'el-icon-chat-dot-round' }
+      },
+      {
+        path: 'profile',
+        name: 'Profile',
+        component: () => import('@/views/Profile/index.vue'),
+        meta: { title: '个人资料', icon: 'el-icon-user' }
+      },
+      {
+        path: 'user-management',
+        name: 'UserManagement',
+        component: () => import('@/views/UserManagement/index.vue'),
+        meta: { title: '用户管理', icon: 'el-icon-user-solid', requiresSuperAdmin: true }
       }
     ]
   }
@@ -63,15 +81,32 @@ router.beforeEach((to, from, next) => {
   if (to.meta.title) {
     document.title = `${to.meta.title} - ParkWise 智慧停车`
   }
-  
+
   // 检查登录状态
-  const token = localStorage.getItem('token')
+  const token = sessionStorage.getItem('token')
   if (to.path === '/login') {
     next()
   } else if (!token) {
     next('/login')
   } else {
-    next()
+    // 检查是否需要超级管理员权限
+    if (to.meta.requiresSuperAdmin) {
+      const userInfoStr = sessionStorage.getItem('userInfo')
+      if (userInfoStr) {
+        const userInfo = JSON.parse(userInfoStr)
+        // role为1表示超级管理员
+        if (userInfo.role === 1 || userInfo.role === '1') {
+          next()
+        } else {
+          // 非超级管理员，禁止访问
+          next('/dashboard')
+        }
+      } else {
+        next('/login')
+      }
+    } else {
+      next()
+    }
   }
 })
 
